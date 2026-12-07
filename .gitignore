@@ -1,0 +1,40 @@
+# Gradle
+.gradle/
+build/
+out/
+classes/
+
+# Eclipse
+*.launch
+.settings/
+.classpath
+.project
+bin/
+
+# IntelliJ
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code
+.vscode/
+
+# Fabric / Minecraft
+run/
+logs/
+crash-reports/
+*.log
+hs_err_*.log
+replay_*.log
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Compiled classes. The Gradle wrapper jar must stay in the repo,
+# otherwise a fresh clone cannot build.
+*.class
+*.jar
+!gradle/wrapper/gradle-wrapper.jar
