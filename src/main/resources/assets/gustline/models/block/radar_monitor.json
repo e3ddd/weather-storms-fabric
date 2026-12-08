@@ -1,0 +1,8 @@
+{
+	"parent": "minecraft:block/orientable",
+	"textures": {
+		"top": "gustline:block/radar_monitor_top",
+		"front": "gustline:block/radar_monitor_front",
+		"side": "gustline:block/radar_monitor_side"
+	}
+}

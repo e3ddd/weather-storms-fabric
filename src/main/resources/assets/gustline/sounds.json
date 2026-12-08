@@ -1,0 +1,13 @@
+{
+	"block.tornado_siren": {
+		"subtitle": "subtitles.block.gustline.tornado_siren",
+		"sounds": [
+			{
+				"name": "gustline:block/tornado_siren",
+				"stream": true,
+				"volume": 1.0,
+				"attenuation_distance": 256
+			}
+		]
+	}
+}

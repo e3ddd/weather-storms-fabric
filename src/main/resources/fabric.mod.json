@@ -1,0 +1,24 @@
+{
+	"schemaVersion": 1,
+	"id": "gustline",
+	"version": "${version}",
+	"name": "Gustline",
+	"description": "Local rain cells, thunder, and short twisters.",
+	"authors": ["e3ddd"],
+	"contact": {
+		"sources": "https://github.com/e3ddd/weather-storms-fabric"
+	},
+	"license": "MIT",
+	"icon": "assets/gustline/icon.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": ["dev.e3ddd.gustline.Gustline"],
+		"client": ["dev.e3ddd.gustline.client.GustlineClient"]
+	},
+	"depends": {
+		"fabricloader": ">=0.16.9",
+		"minecraft": "~1.21.1",
+		"java": ">=21",
+		"fabric-api": "*"
+	}
+}

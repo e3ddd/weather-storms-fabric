@@ -1,0 +1,12 @@
+{
+	"parent": "gustline:block/storm_radar_inventory",
+	"textures": {
+		"particle": "gustline:block/twister_radar_side",
+		"side": "gustline:block/twister_radar_side",
+		"top": "gustline:block/twister_radar_top",
+		"bottom": "gustline:block/radar_bottom",
+		"mount": "gustline:block/radar_mount",
+		"lattice": "gustline:block/radar_antenna",
+		"edge": "gustline:block/radar_antenna_edge"
+	}
+}

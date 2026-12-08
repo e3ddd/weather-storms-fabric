@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"alarming=false,powered=false": { "model": "gustline:block/tornado_siren" },
+		"alarming=true,powered=false": { "model": "gustline:block/tornado_siren_on" },
+		"alarming=false,powered=true": { "model": "gustline:block/tornado_siren" },
+		"alarming=true,powered=true": { "model": "gustline:block/tornado_siren_on" }
+	}
+}

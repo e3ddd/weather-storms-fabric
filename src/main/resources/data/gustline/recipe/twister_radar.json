@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "redstone",
+	"pattern": [
+		"CRC",
+		"ROR",
+		"CRC"
+	],
+	"key": {
+		"C": { "item": "minecraft:cobblestone" },
+		"R": { "item": "minecraft:redstone" },
+		"O": { "item": "minecraft:breeze_rod" }
+	},
+	"result": {
+		"id": "gustline:twister_radar",
+		"count": 1
+	}
+}

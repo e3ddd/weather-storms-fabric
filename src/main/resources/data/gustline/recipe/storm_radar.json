@@ -1,0 +1,18 @@
+{
+	"type": "minecraft:crafting_shaped",
+	"category": "redstone",
+	"pattern": [
+		"CRC",
+		"ROR",
+		"CRC"
+	],
+	"key": {
+		"C": { "item": "minecraft:cobblestone" },
+		"R": { "item": "minecraft:redstone" },
+		"O": { "item": "minecraft:compass" }
+	},
+	"result": {
+		"id": "gustline:storm_radar",
+		"count": 1
+	}
+}

@@ -1,0 +1,8 @@
+{
+	"variants": {
+		"facing=north": { "model": "gustline:block/radar_monitor", "y": 180 },
+		"facing=south": { "model": "gustline:block/radar_monitor" },
+		"facing=west": { "model": "gustline:block/radar_monitor", "y": 270 },
+		"facing=east": { "model": "gustline:block/radar_monitor", "y": 90 }
+	}
+}
