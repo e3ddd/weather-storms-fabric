@@ -2,6 +2,7 @@ package dev.e3ddd.gustline.command;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import dev.e3ddd.gustline.entity.MeteoriteEntity;
 import dev.e3ddd.gustline.entity.TwisterEntity;
 import dev.e3ddd.gustline.storm.StormField;
@@ -9,12 +10,17 @@ import dev.e3ddd.gustline.storm.StormKind;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 
 import java.util.Locale;
 
 public final class GustlineCommands {
+	private static final SuggestionProvider<CommandSourceStack> STRENGTH_SUGGESTIONS = (context, builder) ->
+			SharedSuggestionProvider.suggest(new String[]{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10"}, builder);
+
 	private GustlineCommands() {
 	}
 
@@ -23,11 +29,19 @@ public final class GustlineCommands {
 				Commands.literal("gustline")
 						.requires(source -> source.hasPermission(2))
 						.then(Commands.literal("status").executes(GustlineCommands::status))
-						.then(Commands.literal("rain").executes(context -> spawnCell(context.getSource(), StormKind.RAIN)))
-						.then(Commands.literal("thunder").executes(context -> spawnCell(context.getSource(), StormKind.THUNDER)))
+						.then(Commands.literal("rain").executes(context -> spawnCell(context.getSource(), StormKind.RAIN, 0)))
+						.then(Commands.literal("thunder").executes(context -> spawnCell(context.getSource(), StormKind.THUNDER, 0)))
+						.then(severe("blizzard", StormKind.BLIZZARD))
+						.then(severe("sandstorm", StormKind.SANDSTORM))
+						.then(severe("windstorm", StormKind.WINDSTORM))
+						.then(Commands.literal("wind")
+								.then(Commands.argument("strength", IntegerArgumentType.integer(1, 10))
+										.suggests(STRENGTH_SUGGESTIONS)
+										.executes(context -> wind(context.getSource(), IntegerArgumentType.getInteger(context, "strength")))))
 						.then(Commands.literal("twister")
 								.executes(context -> twister(context.getSource(), 0))
 								.then(Commands.argument("size", IntegerArgumentType.integer(1, 10))
+										.suggests(STRENGTH_SUGGESTIONS)
 										.executes(context -> twister(context.getSource(), IntegerArgumentType.getInteger(context, "size")))))
 						.then(Commands.literal("meteor")
 								.executes(context -> meteor(context.getSource(), 0))
@@ -35,6 +49,18 @@ public final class GustlineCommands {
 										.executes(context -> meteor(context.getSource(), IntegerArgumentType.getInteger(context, "size")))))
 						.then(Commands.literal("clear").executes(GustlineCommands::clear))
 		));
+	}
+
+	private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> severe(String name, StormKind kind) {
+		return Commands.literal(name)
+				.executes(context -> spawnCell(context.getSource(), kind, 0))
+				.then(Commands.argument("strength", IntegerArgumentType.integer(1, 10))
+						.suggests(STRENGTH_SUGGESTIONS)
+						.executes(context -> spawnCell(
+								context.getSource(),
+								kind,
+								IntegerArgumentType.getInteger(context, "strength")
+						)));
 	}
 
 	private static int status(com.mojang.brigadier.context.CommandContext<CommandSourceStack> context) {
@@ -45,18 +71,45 @@ public final class GustlineCommands {
 				field.cells().size(),
 				String.format(Locale.ROOT, "%.2f", field.windX()),
 				String.format(Locale.ROOT, "%.2f", field.windZ())
-		), false);
+		).append(Component.literal(String.format(Locale.ROOT, " | wind %d/10 gust %.2f speed %.1f",
+				field.windStrength(), field.gustIntensity(), field.estimatedWindSpeed()))), false);
 		return Command.SINGLE_SUCCESS;
 	}
 
-	private static int spawnCell(CommandSourceStack source, StormKind kind) {
+	private static int wind(CommandSourceStack source, int strength) {
+		StormField field = StormField.get(source.getLevel());
+		field.setWindStrength(strength);
+		source.sendSuccess(() -> Component.translatable("gustline.command.wind", strength), true);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	private static int spawnCell(CommandSourceStack source, StormKind kind, int strengthArg) {
 		ServerLevel level = source.getLevel();
 		var position = source.getPosition();
-		int life = kind == StormKind.THUNDER ? 20 * 180 : 20 * 150;
-		StormField.get(level).spawnCell(level, position.x, position.z, kind, life, 48.0f);
-		String key = kind == StormKind.THUNDER ? "gustline.command.thunder" : "gustline.command.rain";
-		source.sendSuccess(() -> Component.translatable(key), true);
+		int life = kind == StormKind.THUNDER || kind.isSevere() ? 20 * 180 : 20 * 150;
+		StormField field = StormField.get(level);
+		field.spawnCell(level, position.x, position.z, kind, life, 48.0f);
+		if (kind.isSevere()) {
+			if (strengthArg > 0) {
+				int strength = Mth.clamp(strengthArg, 1, 10);
+				field.setWindStrength(strength);
+				source.sendSuccess(() -> Component.translatable(kindKey(kind)).append(Component.literal(" (strength " + strength + ")")), true);
+				return Command.SINGLE_SUCCESS;
+			}
+			field.setWindStrength(Math.max(field.windStrength(), 7));
+		}
+		source.sendSuccess(() -> Component.translatable(kindKey(kind)), true);
 		return Command.SINGLE_SUCCESS;
+	}
+
+	private static String kindKey(StormKind kind) {
+		return switch (kind) {
+			case THUNDER -> "gustline.command.thunder";
+			case BLIZZARD -> "gustline.command.blizzard";
+			case SANDSTORM -> "gustline.command.sandstorm";
+			case WINDSTORM -> "gustline.command.windstorm";
+			default -> "gustline.command.rain";
+		};
 	}
 
 	private static int twister(CommandSourceStack source, int size) {

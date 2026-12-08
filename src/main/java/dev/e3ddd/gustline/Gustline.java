@@ -70,7 +70,8 @@ public final class Gustline implements ModInitializer {
 		LOGGER.info("Gustline ready (build {})", Gustline.class.getPackage().getImplementationVersion() != null
 				? Gustline.class.getPackage().getImplementationVersion()
 				: "dev");
-		LOGGER.info("[Gustline] Registered entities: twister={}, meteorite={}", GustlineEntities.TWISTER, GustlineEntities.METEORITE);
+		LOGGER.info("[Gustline] Registered entities: twister={}, meteorite={}, falling_tree={}",
+				GustlineEntities.TWISTER, GustlineEntities.METEORITE, GustlineEntities.FALLING_TREE);
 		LOGGER.info("[Gustline] Registered blocks: storm_radar, twister_radar, tornado_siren, radar_monitor");
 	}
 

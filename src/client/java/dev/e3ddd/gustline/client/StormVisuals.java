@@ -5,8 +5,10 @@ import dev.e3ddd.gustline.entity.TwisterEntity;
 import dev.e3ddd.gustline.storm.StormCell;
 import dev.e3ddd.gustline.storm.StormKind;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
@@ -27,6 +29,7 @@ public final class StormVisuals {
 		}
 		meteorParticleBudget = MAX_METEOR_PARTICLES_PER_TICK;
 		Vec3 player = client.player.position();
+		float exposure = StormAtmosphere.exposure();
 		boolean inside = false;
 		for (StormCell cell : ClientStormView.cells()) {
 			double dx = player.x - cell.x;
@@ -39,18 +42,30 @@ public final class StormVisuals {
 				inside = true;
 			}
 			var random = client.level.getRandom();
-			for (int i = 0; i < 18; i++) {
+			// Local precip only when exposed; outdoor storm remains visible via distant clouds.
+			int localCount = Math.round(22 * exposure);
+			for (int i = 0; i < localCount; i++) {
 				double x = player.x + (random.nextDouble() - 0.5) * 28.0;
 				double z = player.z + (random.nextDouble() - 0.5) * 28.0;
 				if (!cell.contains(x, z)) {
 					continue;
 				}
 				double y = player.y + 6.0 + random.nextDouble() * 8.0;
-				client.level.addParticle(ParticleTypes.RAIN, x, y, z, 0.0, -0.5, 0.0);
+				if (cell.kind == StormKind.BLIZZARD) {
+					client.level.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, ClientStormView.windX() * 2.5, -0.05, ClientStormView.windZ() * 2.5);
+				} else if (cell.kind == StormKind.SANDSTORM) {
+					client.level.addParticle(
+							new BlockParticleOption(ParticleTypes.FALLING_DUST, Blocks.SAND.defaultBlockState()),
+							x, y, z, ClientStormView.windX() * 2.2, 0.0, ClientStormView.windZ() * 2.2
+					);
+				} else {
+					client.level.addParticle(ParticleTypes.RAIN, x, y, z, ClientStormView.windX() * 0.9, -0.65, ClientStormView.windZ() * 0.9);
+				}
 				if (cell.kind == StormKind.THUNDER && random.nextFloat() < 0.12f) {
 					client.level.addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, 0.0, 0.0, 0.0);
 				}
 			}
+			// Outdoor storm remains visible through openings even when sheltered.
 			if (dx * dx + dz * dz < 160.0 * 160.0) {
 				for (int i = 0; i < 4; i++) {
 					double angle = random.nextDouble() * Math.PI * 2.0;

@@ -24,6 +24,8 @@ public class RadarScreen extends Screen {
 	private final int originZ;
 	private float windX;
 	private float windZ;
+	private int windStrength = 1;
+	private float gust;
 	private List<StormCell> cells;
 	private List<TwisterBlip> twisters;
 	private int refreshTicks;
@@ -44,6 +46,8 @@ public class RadarScreen extends Screen {
 		}
 		this.windX = payload.windX();
 		this.windZ = payload.windZ();
+		this.windStrength = payload.windStrength();
+		this.gust = payload.gust();
 		this.cells = new ArrayList<>(payload.cells());
 		this.twisters = new ArrayList<>(payload.twisters());
 	}
@@ -66,8 +70,8 @@ public class RadarScreen extends Screen {
 		int cy = this.height / 2;
 		int radius = PANEL / 2;
 
-		graphics.fill(cx - radius - 8, cy - radius - 28, cx + radius + 8, cy + radius + 24, 0xEE101418);
-		graphics.drawCenteredString(this.font, this.title, cx, cy - radius - 20, 0xA8D8FF);
+		graphics.fill(cx - radius - 8, cy - radius - 36, cx + radius + 8, cy + radius + 48, 0xEE101418);
+		graphics.drawCenteredString(this.font, this.title, cx, cy - radius - 28, 0xA8D8FF);
 
 		graphics.fill(cx - radius, cy - radius, cx + radius, cy + radius, 0xFF0A1A14);
 		drawCircle(graphics, cx, cy, radius, 0xFF1F3D32);
@@ -94,15 +98,29 @@ public class RadarScreen extends Screen {
 		String status = this.mode == RadarMode.STORM
 				? Component.translatable("gui.gustline.radar_storms", this.cells.size()).getString()
 				: Component.translatable("gui.gustline.radar_twisters", this.twisters.size()).getString();
-		graphics.drawCenteredString(this.font, status, cx, cy + radius + 8, 0x9AD7B8);
-		float windSpeed = Mth.sqrt(this.windX * this.windX + this.windZ * this.windZ);
+		graphics.drawCenteredString(this.font, status, cx, cy + radius + 6, 0x9AD7B8);
+		StormKind dominant = StormKind.RAIN;
+		int best = -1;
+		for (StormCell cell : this.cells) {
+			int score = cell.kind.isSevere() ? 3 : cell.kind == StormKind.THUNDER ? 2 : 1;
+			if (score > best) {
+				best = score;
+				dominant = cell.kind;
+			}
+		}
+		String type = Component.translatable("gui.gustline.radar_type_" + dominant.name().toLowerCase()).getString();
+		graphics.drawCenteredString(this.font, type, cx, cy + radius + 16, 0xE0C060);
+		float est = this.windStrength * 3.4f + this.gust * 8.0f;
 		graphics.drawCenteredString(
 				this.font,
-				Component.translatable("gui.gustline.radar_wind", String.format("%.2f", windSpeed)).getString(),
+				Component.translatable("gui.gustline.radar_wind_detail", this.windStrength, String.format("%.1f", est), String.format("%.2f", this.gust)).getString(),
 				cx,
-				cy + radius + 18,
+				cy + radius + 26,
 				0x7AB89A
 		);
+		if (this.windStrength >= 7 || dominant.isSevere()) {
+			graphics.drawCenteredString(this.font, Component.translatable("gui.gustline.radar_severe").getString(), cx, cy + radius + 36, 0xFF5555);
+		}
 	}
 
 	private void drawWind(GuiGraphics graphics, int cx, int cy, int radius) {

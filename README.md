@@ -88,12 +88,19 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 gradlew.bat clean build
 ```
 
-Output JAR: `build/libs/gustline-0.1.28.jar`
+Output JAR: `build/libs/gustline-0.1.34.jar`
+
+## Download
+
+Prebuilt mod JAR (GitHub Releases):
+
+- https://github.com/e3ddd/weather-storms-fabric/releases/latest
+- Direct: [gustline-0.1.34.jar](https://github.com/e3ddd/weather-storms-fabric/releases/download/v0.1.34/gustline-0.1.34.jar)
 
 ## Install
 
 1. Install Fabric Loader for 1.21.1 and Fabric API
-2. Drop `gustline-0.1.28.jar` into the instance `mods` folder
+2. Drop `gustline-0.1.34.jar` into the instance `mods` folder
 3. Remove any older `gustline-*.jar` files
 
 ## License
@@ -103,3 +110,4 @@ MIT — see [LICENSE](LICENSE).
 ## Links
 
 - Source: https://github.com/e3ddd/weather-storms-fabric
+- Releases: https://github.com/e3ddd/weather-storms-fabric/releases

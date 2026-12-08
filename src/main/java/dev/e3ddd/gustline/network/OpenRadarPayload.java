@@ -4,6 +4,7 @@ import dev.e3ddd.gustline.Gustline;
 import dev.e3ddd.gustline.storm.RadarMode;
 import dev.e3ddd.gustline.storm.StormCell;
 import dev.e3ddd.gustline.storm.StormField;
+import dev.e3ddd.gustline.storm.StormKind;
 import dev.e3ddd.gustline.storm.TwisterBlip;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -21,6 +22,8 @@ public record OpenRadarPayload(
 		int originZ,
 		float windX,
 		float windZ,
+		int windStrength,
+		float gust,
 		List<StormCell> cells,
 		List<TwisterBlip> twisters,
 		boolean openScreen
@@ -57,6 +60,8 @@ public record OpenRadarPayload(
 				ByteBufCodecs.VAR_INT.encode(buf, payload.originZ());
 				ByteBufCodecs.FLOAT.encode(buf, payload.windX());
 				ByteBufCodecs.FLOAT.encode(buf, payload.windZ());
+				ByteBufCodecs.VAR_INT.encode(buf, payload.windStrength());
+				ByteBufCodecs.FLOAT.encode(buf, payload.gust());
 				CELLS_CODEC.encode(buf, payload.cells());
 				TWISTERS_CODEC.encode(buf, payload.twisters());
 				buf.writeBoolean(payload.openScreen());
@@ -66,6 +71,8 @@ public record OpenRadarPayload(
 					ByteBufCodecs.VAR_INT.decode(buf),
 					ByteBufCodecs.VAR_INT.decode(buf),
 					ByteBufCodecs.FLOAT.decode(buf),
+					ByteBufCodecs.FLOAT.decode(buf),
+					ByteBufCodecs.VAR_INT.decode(buf),
 					ByteBufCodecs.FLOAT.decode(buf),
 					CELLS_CODEC.decode(buf),
 					TWISTERS_CODEC.decode(buf),
@@ -104,6 +111,8 @@ public record OpenRadarPayload(
 				origin.getZ(),
 				field.windX(),
 				field.windZ(),
+				field.windStrength(),
+				field.gustIntensity(),
 				cells,
 				twisters,
 				openScreen
@@ -112,6 +121,27 @@ public record OpenRadarPayload(
 
 	public RadarMode radarMode() {
 		return RadarMode.byOrdinal(this.mode);
+	}
+
+	public StormKind dominantStormKind() {
+		StormKind best = StormKind.RAIN;
+		int score = -1;
+		for (StormCell cell : this.cells) {
+			int s = switch (cell.kind) {
+				case BLIZZARD, SANDSTORM, WINDSTORM -> 3;
+				case THUNDER -> 2;
+				case RAIN -> 1;
+			};
+			if (s > score) {
+				score = s;
+				best = cell.kind;
+			}
+		}
+		return best;
+	}
+
+	public float estimatedWindSpeed() {
+		return this.windStrength * 3.4f + this.gust * 8.0f;
 	}
 
 	@Override

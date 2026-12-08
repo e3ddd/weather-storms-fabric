@@ -1,0 +1,17 @@
+{
+	"vertex": "gustline:storm_atmosphere",
+	"fragment": "gustline:storm_atmosphere",
+	"samplers": [
+		{ "name": "DiffuseDepthSampler" }
+	],
+	"uniforms": [
+		{ "name": "InvProjMat", "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] },
+		{ "name": "StormScreenSize", "type": "float", "count": 2, "values": [1.0, 1.0] },
+		{ "name": "TimeSec", "type": "float", "count": 1, "values": [0.0] },
+		{ "name": "StormFogStart", "type": "float", "count": 1, "values": [4.0] },
+		{ "name": "StormFogEnd", "type": "float", "count": 1, "values": [80.0] },
+		{ "name": "Density", "type": "float", "count": 1, "values": [0.0] },
+		{ "name": "StormFogColor", "type": "float", "count": 3, "values": [0.7, 0.7, 0.72] },
+		{ "name": "WindDir", "type": "float", "count": 2, "values": [1.0, 0.0] }
+	]
+}

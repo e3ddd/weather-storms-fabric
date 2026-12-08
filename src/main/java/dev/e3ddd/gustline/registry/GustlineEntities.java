@@ -1,6 +1,7 @@
 package dev.e3ddd.gustline.registry;
 
 import dev.e3ddd.gustline.Gustline;
+import dev.e3ddd.gustline.entity.FallingTreeEntity;
 import dev.e3ddd.gustline.entity.MeteoriteEntity;
 import dev.e3ddd.gustline.entity.TwisterEntity;
 import net.minecraft.core.Registry;
@@ -29,6 +30,17 @@ public final class GustlineEntities {
 					.updateInterval(1)
 					.fireImmune()
 					.build("meteorite")
+	);
+
+	public static final EntityType<FallingTreeEntity> FALLING_TREE = Registry.register(
+			BuiltInRegistries.ENTITY_TYPE,
+			Gustline.id("falling_tree"),
+			EntityType.Builder.<FallingTreeEntity>of(FallingTreeEntity::new, MobCategory.MISC)
+					.sized(1.0f, 1.0f)
+					.clientTrackingRange(128)
+					.updateInterval(1)
+					.fireImmune()
+					.build("falling_tree")
 	);
 
 	private GustlineEntities() {

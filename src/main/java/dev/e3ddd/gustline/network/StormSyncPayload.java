@@ -9,7 +9,13 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-public record StormSyncPayload(float windX, float windZ, List<StormCell> cells) implements CustomPacketPayload {
+public record StormSyncPayload(
+		float windX,
+		float windZ,
+		int windStrength,
+		float gust,
+		List<StormCell> cells
+) implements CustomPacketPayload {
 	public static final CustomPacketPayload.Type<StormSyncPayload> TYPE = new CustomPacketPayload.Type<>(Gustline.id("storm_sync"));
 
 	private static final StreamCodec<RegistryFriendlyByteBuf, StormCell> CELL_CODEC = StreamCodec.composite(
@@ -24,6 +30,8 @@ public record StormSyncPayload(float windX, float windZ, List<StormCell> cells) 
 	public static final StreamCodec<RegistryFriendlyByteBuf, StormSyncPayload> CODEC = StreamCodec.composite(
 			ByteBufCodecs.FLOAT, StormSyncPayload::windX,
 			ByteBufCodecs.FLOAT, StormSyncPayload::windZ,
+			ByteBufCodecs.VAR_INT, StormSyncPayload::windStrength,
+			ByteBufCodecs.FLOAT, StormSyncPayload::gust,
 			CELL_CODEC.apply(ByteBufCodecs.list()), StormSyncPayload::cells,
 			StormSyncPayload::new
 	);

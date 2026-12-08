@@ -1,0 +1,17 @@
+{
+	"replace": false,
+	"values": [
+		"minecraft:dirt",
+		"minecraft:coarse_dirt",
+		"minecraft:rooted_dirt",
+		"minecraft:mud",
+		"minecraft:clay",
+		"minecraft:grass_block",
+		"minecraft:podzol",
+		"minecraft:mycelium",
+		"minecraft:dirt_path",
+		"minecraft:farmland",
+		"minecraft:snow_block",
+		"minecraft:muddy_mangrove_roots"
+	]
+}

@@ -1,5 +1,6 @@
 package dev.e3ddd.gustline.storm;
 
+import dev.e3ddd.gustline.GustlineConfig;
 import dev.e3ddd.gustline.entity.MeteoriteEntity;
 import dev.e3ddd.gustline.entity.TwisterEntity;
 import dev.e3ddd.gustline.network.StormSyncPayload;
@@ -45,8 +46,13 @@ public final class StormField extends SavedData {
 	private float windZ;
 	private float targetX;
 	private float targetZ;
+	private int windStrength = 2;
+	private int targetStrength = 2;
+	private float gustIntensity;
+	private float targetGust;
 	private int retarget = 20 * 90;
 	private int nextStormIn;
+	private int tornadoSpawnCooldown;
 	private boolean skyRain;
 	private boolean skyThunder;
 
@@ -58,11 +64,15 @@ public final class StormField extends SavedData {
 		this.nextStormIn = MIN_CALM_TICKS + (int) (Math.random() * (MAX_CALM_TICKS - MIN_CALM_TICKS));
 	}
 
-	private StormField(float windX, float windZ, List<StormCell> cells, int nextStormIn) {
+	private StormField(float windX, float windZ, int windStrength, float gust, List<StormCell> cells, int nextStormIn) {
 		this.windX = windX;
 		this.windZ = windZ;
 		this.targetX = windX;
 		this.targetZ = windZ;
+		this.windStrength = Mth.clamp(windStrength, 1, 10);
+		this.targetStrength = this.windStrength;
+		this.gustIntensity = Mth.clamp(gust, 0.0f, 1.0f);
+		this.targetGust = this.gustIntensity;
 		this.cells.addAll(cells);
 		this.nextStormIn = nextStormIn;
 	}
@@ -71,6 +81,8 @@ public final class StormField extends SavedData {
 		StormField field = new StormField(
 				tag.getFloat("wind_x"),
 				tag.getFloat("wind_z"),
+				tag.contains("wind_strength") ? tag.getInt("wind_strength") : 2,
+				tag.contains("gust") ? tag.getFloat("gust") : 0.0f,
 				List.of(),
 				tag.contains("next_storm_in") ? tag.getInt("next_storm_in") : MIN_CALM_TICKS
 		);
@@ -105,6 +117,8 @@ public final class StormField extends SavedData {
 	public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
 		tag.putFloat("wind_x", this.windX);
 		tag.putFloat("wind_z", this.windZ);
+		tag.putInt("wind_strength", this.windStrength);
+		tag.putFloat("gust", this.gustIntensity);
 		tag.putInt("next_storm_in", this.nextStormIn);
 		ListTag list = new ListTag();
 		for (StormCell cell : this.cells) {
@@ -145,6 +159,26 @@ public final class StormField extends SavedData {
 		return this.windZ;
 	}
 
+	public int windStrength() {
+		return this.windStrength;
+	}
+
+	public float gustIntensity() {
+		return this.gustIntensity;
+	}
+
+	/** Approximate m/s-style readout for radar UI. */
+	public float estimatedWindSpeed() {
+		return this.windStrength * 3.4f + this.gustIntensity * 8.0f;
+	}
+
+	public void setWindStrength(int strength) {
+		this.windStrength = Mth.clamp(strength, 1, 10);
+		this.targetStrength = this.windStrength;
+		this.retuneWindVector();
+		this.setDirty();
+	}
+
 	public List<StormCell> cells() {
 		return this.cells;
 	}
@@ -171,6 +205,10 @@ public final class StormField extends SavedData {
 		this.tickTracks(level);
 		this.trySpawn(level);
 		this.applySky(level);
+		WindDamage.tick(level, this);
+		if (this.tornadoSpawnCooldown > 0) {
+			this.tornadoSpawnCooldown--;
+		}
 		if (level.getGameTime() % 20 == 0) {
 			this.sync(level);
 			this.setDirty();
@@ -406,35 +444,135 @@ public final class StormField extends SavedData {
 		if (--this.retarget <= 0) {
 			this.retarget = 20 * 90;
 			double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
-			float speed = 0.05f + level.getRandom().nextFloat() * 0.07f;
+			boolean severe = this.cells.stream().anyMatch(c -> c.kind.isSevere() || c.kind == StormKind.THUNDER);
+			this.targetStrength = severe
+					? 5 + level.getRandom().nextInt(6)
+					: 1 + level.getRandom().nextInt(4);
+			this.targetGust = severe ? 0.35f + level.getRandom().nextFloat() * 0.55f : level.getRandom().nextFloat() * 0.25f;
+			float speed = 0.03f + this.targetStrength * 0.012f + this.targetGust * 0.04f;
 			this.targetX = (float) Math.cos(angle) * speed;
 			this.targetZ = (float) Math.sin(angle) * speed;
 		}
 		this.windX += (this.targetX - this.windX) * 0.01f;
 		this.windZ += (this.targetZ - this.windZ) * 0.01f;
+		if (this.windStrength < this.targetStrength) {
+			this.windStrength++;
+		} else if (this.windStrength > this.targetStrength && level.getGameTime() % 40 == 0) {
+			this.windStrength--;
+		}
+		this.windStrength = Mth.clamp(this.windStrength, 1, 10);
+		this.gustIntensity += (this.targetGust - this.gustIntensity) * 0.02f;
+	}
+
+	private void retuneWindVector() {
+		float len = Mth.sqrt(this.windX * this.windX + this.windZ * this.windZ);
+		float nx = len > 1.0e-4f ? this.windX / len : 1.0f;
+		float nz = len > 1.0e-4f ? this.windZ / len : 0.0f;
+		float speed = 0.03f + this.windStrength * 0.012f + this.gustIntensity * 0.04f;
+		this.windX = nx * speed;
+		this.windZ = nz * speed;
+		this.targetX = this.windX;
+		this.targetZ = this.windZ;
 	}
 
 	private void affect(ServerLevel level, StormCell cell) {
-		if (cell.kind == StormKind.RAIN) {
-			for (ServerPlayer player : level.players()) {
-				if (player.isOnFire() && cell.contains(player.getX(), player.getZ())) {
-					player.clearFire();
-				}
+		for (ServerPlayer player : level.players()) {
+			if (player.isOnFire() && cell.contains(player.getX(), player.getZ())) {
+				player.clearFire();
 			}
+		}
+		if (cell.kind.isSevere() && this.windStrength < 6 && level.getGameTime() % 40 == 0) {
+			this.targetStrength = Math.max(this.targetStrength, 6 + level.getRandom().nextInt(3));
+			this.targetGust = Math.max(this.targetGust, 0.4f);
+		}
+		this.tryNaturalTornado(level, cell);
+		if (cell.kind != StormKind.THUNDER) {
 			return;
 		}
-		if (level.getGameTime() % 80 == 0 && level.getRandom().nextFloat() < 0.55f) {
+		int strikeInterval = Math.max(12, 90 - this.windStrength * 7);
+		float strikeChance = 0.35f + this.windStrength * 0.055f;
+		if (level.getGameTime() % strikeInterval == 0 && level.getRandom().nextFloat() < strikeChance) {
 			this.strike(level, cell);
-		}
-		if (level.getGameTime() % 100 == 0 && !this.hasTrackNear(cell.x, cell.z, 64.0)) {
-			int formIn = 20 * (10 + level.getRandom().nextInt(35));
-			this.scheduleTwister(level, cell.x, cell.z, 0, formIn);
 		}
 		if (level.getGameTime() % (20 * 40) == 0 && level.getRandom().nextFloat() < 0.1f) {
 			double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
 			double distance = Math.sqrt(level.getRandom().nextDouble()) * cell.radius;
 			this.spawnMeteorite(level, cell.x + Math.cos(angle) * distance, cell.z + Math.sin(angle) * distance);
 		}
+	}
+
+	private void tryNaturalTornado(ServerLevel level, StormCell cell) {
+		if (this.tornadoSpawnCooldown > 0) {
+			return;
+		}
+		long time = level.getGameTime();
+		if (time % Math.max(10, GustlineConfig.tornadoCheckIntervalTicks) != 0) {
+			return;
+		}
+		int cellTracks = 0;
+		for (TwisterTrack track : this.tracks) {
+			double dx = track.x - cell.x;
+			double dz = track.z - cell.z;
+			if (dx * dx + dz * dz <= (cell.radius + 16.0) * (cell.radius + 16.0)) {
+				cellTracks++;
+			}
+		}
+		if (cellTracks >= GustlineConfig.tornadoMaxPerCell) {
+			return;
+		}
+		float mult = tornadoSpawnMultiplier(cell);
+		float chance = GustlineConfig.tornadoBaseChance * mult;
+		if (level.getRandom().nextFloat() > Math.min(0.85f, chance)) {
+			return;
+		}
+		// Prefer stronger (inner) regions of the cell.
+		double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
+		double distance = Math.sqrt(level.getRandom().nextDouble()) * cell.radius * 0.72;
+		double x = cell.x + Math.cos(angle) * distance;
+		double z = cell.z + Math.sin(angle) * distance;
+		if (this.hasTrackNear(x, z, GustlineConfig.tornadoMinSeparation)) {
+			return;
+		}
+		int size = randomTwisterSizeForStrength(level, this.windStrength);
+		int formIn = 20 * (4 + level.getRandom().nextInt(18));
+		this.scheduleTwister(level, x, z, size, formIn);
+		this.tornadoSpawnCooldown = GustlineConfig.tornadoSpawnCooldownTicks;
+		this.setDirty();
+	}
+
+	private float tornadoSpawnMultiplier(StormCell cell) {
+		float weather = GustlineConfig.tornadoMultClear;
+		if (cell.kind == StormKind.THUNDER) {
+			weather = GustlineConfig.tornadoMultThunder;
+		} else if (cell.kind == StormKind.RAIN || cell.kind.isSevere()) {
+			weather = GustlineConfig.tornadoMultRain;
+			if (cell.kind.isSevere()) {
+				weather = Math.max(weather, GustlineConfig.tornadoMultThunder * 0.75f);
+			}
+		}
+		float strength = switch (this.windStrength) {
+			case 1, 2, 3 -> GustlineConfig.tornadoMultStrengthLow;
+			case 4, 5, 6 -> GustlineConfig.tornadoMultStrengthMid;
+			case 7, 8 -> GustlineConfig.tornadoMultStrengthHigh;
+			case 9 -> GustlineConfig.tornadoMultStrength9;
+			default -> GustlineConfig.tornadoMultStrength10;
+		};
+		return Math.max(weather, strength);
+	}
+
+	private static int randomTwisterSizeForStrength(ServerLevel level, int strength) {
+		float roll = level.getRandom().nextFloat();
+		float bias = strength / 10.0f;
+		if (roll < 0.50f - bias * 0.22f) {
+			return 1 + level.getRandom().nextInt(3);
+		}
+		if (roll < 0.82f - bias * 0.12f) {
+			return 4 + level.getRandom().nextInt(3);
+		}
+		if (roll < 0.95f - bias * 0.05f) {
+			return 7 + level.getRandom().nextInt(2);
+		}
+		return 9 + level.getRandom().nextInt(2);
 	}
 
 	private boolean hasTrackNear(double x, double z, double range) {
@@ -490,7 +628,23 @@ public final class StormField extends SavedData {
 		double distance = FAR_STORM_MIN + level.getRandom().nextDouble() * (FAR_STORM_MAX - FAR_STORM_MIN);
 		double x = player.getX() + Math.cos(angle) * distance;
 		double z = player.getZ() + Math.sin(angle) * distance;
-		StormKind kind = level.getRandom().nextFloat() < 0.42f ? StormKind.THUNDER : StormKind.RAIN;
+		BlockPos sample = new BlockPos(Mth.floor(x), 80, Mth.floor(z));
+		if (level.hasChunkAt(sample)) {
+			int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING, sample.getX(), sample.getZ());
+			sample = new BlockPos(sample.getX(), Math.max(y, 64), sample.getZ());
+		}
+		var biome = level.getBiome(sample);
+		float roll = level.getRandom().nextFloat();
+		StormKind kind;
+		if (roll < 0.28f) {
+			kind = StormKind.severeForBiome(biome, sample);
+			this.targetStrength = Math.max(this.targetStrength, 6 + level.getRandom().nextInt(5));
+			this.targetGust = Math.max(this.targetGust, 0.45f);
+		} else if (roll < 0.55f) {
+			kind = StormKind.THUNDER;
+		} else {
+			kind = StormKind.RAIN;
+		}
 		int life = MIN_STORM_LIFE + level.getRandom().nextInt(MAX_STORM_LIFE - MIN_STORM_LIFE + 1);
 		float radius = 36.0f + level.getRandom().nextFloat() * 20.0f;
 		this.spawnCell(level, x, z, kind, life, radius);
@@ -533,7 +687,13 @@ public final class StormField extends SavedData {
 	}
 
 	private void sync(ServerLevel level) {
-		StormSyncPayload payload = new StormSyncPayload(this.windX, this.windZ, List.copyOf(this.cells));
+		StormSyncPayload payload = new StormSyncPayload(
+				this.windX,
+				this.windZ,
+				this.windStrength,
+				this.gustIntensity,
+				List.copyOf(this.cells)
+		);
 		for (ServerPlayer player : level.players()) {
 			ServerPlayNetworking.send(player, payload);
 		}

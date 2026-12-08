@@ -27,9 +27,11 @@ public final class GustlineClient implements ClientModInitializer {
 	public void onInitializeClient() {
 		GustlineShaders.register();
 		TwisterVolumeRenderer.register();
+		StormAtmosphere.register();
 		ModelLoadingPlugin.register(ctx -> ctx.addModels(RadarBlockEntityRenderer.ANTENNA_MODEL));
 		EntityRendererRegistry.register(GustlineEntities.TWISTER, TwisterRenderer::new);
 		EntityRendererRegistry.register(GustlineEntities.METEORITE, MeteoriteRenderer::new);
+		EntityRendererRegistry.register(GustlineEntities.FALLING_TREE, FallingTreeRenderer::new);
 		Gustline.LOGGER.info("[Gustline] Client init: MeteoriteRenderer bound to {}", GustlineEntities.METEORITE);
 		BlockEntityRenderers.register(GustlineBlockEntities.RADAR, RadarBlockEntityRenderer::new);
 		BlockEntityRenderers.register(GustlineBlockEntities.SIREN, SirenBlockEntityRenderer::new);
@@ -60,6 +62,7 @@ public final class GustlineClient implements ClientModInitializer {
 				client.setScreen(new GustlineOptionsScreen(client.screen));
 			}
 			StormVisuals.tick(client);
+			StormAtmosphere.tick(client);
 			SirenSoundManager.tick(client);
 		});
 	}

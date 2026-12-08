@@ -122,15 +122,27 @@ public final class RadarDisplayPainter {
 		Component status = mode == RadarMode.STORM
 				? Component.translatable("gui.gustline.radar_storms", cells.size())
 				: Component.translatable("gui.gustline.radar_twisters", twisters.size());
-		float windSpeed = Mth.sqrt(windX * windX + windZ * windZ);
-		labels.add(new TextLabel(0.03f, 0.88f, status, 0xFFB8F0D0, false));
-		labels.add(new TextLabel(0.03f, 0.93f, Component.translatable("gui.gustline.radar_wind", String.format("%.2f", windSpeed)), 0xFF9AD7B8, false));
+		StormKind dominant = StormKind.RAIN;
+		int best = -1;
+		for (StormCell cell : cells) {
+			int score = cell.kind.isSevere() ? 3 : cell.kind == StormKind.THUNDER ? 2 : 1;
+			if (score > best) {
+				best = score;
+				dominant = cell.kind;
+			}
+		}
+		int strength = ClientStormView.windStrength();
+		float gust = ClientStormView.gust();
+		float est = ClientStormView.estimatedWindSpeed();
+		labels.add(new TextLabel(0.03f, 0.84f, status, 0xFFB8F0D0, false));
+		labels.add(new TextLabel(0.03f, 0.88f, Component.translatable("gui.gustline.radar_type_" + dominant.name().toLowerCase()), 0xFFE0C060, false));
+		labels.add(new TextLabel(0.03f, 0.92f, Component.translatable("gui.gustline.radar_wind_detail", strength, String.format("%.1f", est), String.format("%.2f", gust)), 0xFF9AD7B8, false));
 		labels.add(new TextLabel(0.82f, 0.93f, Component.literal((int) RANGE + "m"), 0xFF9AD7B8, false));
-		if (warning) {
+		if (warning || strength >= 7 || dominant.isSevere()) {
 			Component warn = mode == RadarMode.TWISTER
-					? Component.literal("TORNADO WARNING")
-					: Component.literal("STORM WARNING");
-			labels.add(new TextLabel(0.03f, 0.82f, warn, 0xFFFF5555, false));
+					? Component.translatable("gui.gustline.radar_tornado_warning")
+					: Component.translatable("gui.gustline.radar_severe");
+			labels.add(new TextLabel(0.03f, 0.78f, warn, 0xFFFF5555, false));
 		}
 		return new Overlay(labels, warning);
 	}

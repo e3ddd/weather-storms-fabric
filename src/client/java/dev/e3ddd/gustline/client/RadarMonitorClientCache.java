@@ -18,6 +18,8 @@ public final class RadarMonitorClientCache {
 			int originZ,
 			float windX,
 			float windZ,
+			int windStrength,
+			float gust,
 			List<StormCell> cells,
 			List<TwisterBlip> twisters,
 			long receivedMs
@@ -41,6 +43,8 @@ public final class RadarMonitorClientCache {
 				payload.originZ(),
 				payload.windX(),
 				payload.windZ(),
+				payload.windStrength(),
+				payload.gust(),
 				new ArrayList<>(payload.cells()),
 				new ArrayList<>(payload.twisters()),
 				System.currentTimeMillis()
@@ -48,7 +52,6 @@ public final class RadarMonitorClientCache {
 	}
 
 	public static Snapshot get(BlockPos radarPos, RadarMode mode) {
-		// Requests use radar X/Z; Y is ignored in matching
 		for (Snapshot snap : BY_RADAR.values()) {
 			if (snap.mode() == mode && snap.originX() == radarPos.getX() && snap.originZ() == radarPos.getZ()) {
 				return snap;

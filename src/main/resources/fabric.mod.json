@@ -3,7 +3,7 @@
 	"id": "gustline",
 	"version": "${version}",
 	"name": "Gustline",
-	"description": "Local rain cells, thunder, and short twisters.",
+	"description": "Local storms, biome severe weather, wind physics, radars, sirens and twisters.",
 	"authors": ["e3ddd"],
 	"contact": {
 		"sources": "https://github.com/e3ddd/weather-storms-fabric"
