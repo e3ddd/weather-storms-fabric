@@ -1,27 +1,105 @@
 # Gustline
 
-Свой мод для Minecraft 1.21.1 / Fabric: локальные дождевые и грозовые ячейки и короткий смерч. Это не порт Weather2 и не использует его код или ресурсы.
+Local weather systems for **Minecraft 1.21.1 / Fabric**: rain and thunder cells, twisters, meteorites, industrial radars, a 3×3 radar monitor, and a tornado warning siren.
 
-## Что уже есть в 0.1.2
+This is an original mod — not a Weather2 / Weather Storms port, and it does not use their code or assets.
 
-- Ветер измерения, который медленно меняет направление.
-- Дождевые и грозовые ячейки. Они плывут по ветру, гасят огонь на игроке, а гроза бьёт молнией.
-- Смерч: воронка из дыма и пыли. Вырывает блоки, затягивает их внутрь и крутит вместе с собой.
-- Пока жива хотя бы одна ячейка, в мире включается настоящий дождь: небо темнеет, идёт дождь, а у грозы ещё и гром.
-- Новые миры начинаются спокойно. Следующая буря приходит примерно через 6–14 минут после затишья.
-- Предмет «свисток бури» во вкладке инструментов. Вызывает короткую дождевую ячейку впереди, откат 15 секунд.
-- Команды для оператора: `/gustline status`, `/gustline rain`, `/gustline thunder`, `/gustline twister`, `/gustline clear`.
+**Current version:** `0.1.28`
 
-## Чего пока нет
+## Requirements
 
-Звука ветра отдельно от дождя, ломки блоков, карты прогноза, песчаных бурь, настроек в файле и сетевого прогноза для дальних ячеек без частиц у игрока.
+- Minecraft **1.21.1**
+- Fabric Loader **≥ 0.16.9**
+- [Fabric API](https://modrinth.com/mod/fabric-api)
+- Java **21+** (build currently expects a modern JDK; use JDK 21 or newer)
 
-## Сборка
+Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetric tornado rendering falls back to particles automatically.
 
-Нужен JDK 25.
+## Features
+
+### Weather
+
+- Dimension wind that slowly changes direction
+- Rain and thunder cells that drift with the wind
+- Rain cells extinguish fire on players; thunder cells strike lightning
+- While any cell is alive, vanilla rain / darker sky is driven for the world (thunder adds thunder)
+
+### Twisters
+
+- Funnel entities with debris physics (pull / orbit blocks and entities)
+- Volumetric client renderer when safe; particle fallback under active Iris shader packs
+- Predicted tracks feed radar and siren systems
+
+### Meteorites
+
+- Spawnable rocky meteorites with trail visuals
+- Operator command: `/gustline meteor [size]`
+
+### Storm Whistle
+
+- Tool that summons a short rain cell ahead of the player (15s cooldown)
+- Available in the Gustline creative tab / Tools & Utilities
+
+### Storm Radar & Twister Radar
+
+- Placeable radar blocks with rotating antenna models
+- Right-click opens a GUI scope: cells / twisters, wind, trajectories
+- Detection range: **256** blocks (shared with the monitor)
+
+### Radar Monitor (`gustline:radar_monitor`)
+
+- Craftable industrial screen block
+- Functional display needs a vertical **3×3** of matching facing
+- Center block is the multiblock controller; one continuous world-space display
+- Auto-links to the nearest adjacent storm or twister radar
+- Shows animated sweep, markers, wind, range, and warnings
+- Incomplete structure or missing radar → black screen / **NO SIGNAL**
+
+### Tornado Warning Siren (`gustline:tornado_siren`)
+
+- Tall industrial model with rotating head and lamp when alarming
+- Automatic tornado detection within configured range
+- Custom GUI: volume knob / slider, master ON/OFF, status
+- Per-block volume and enabled state (NBT + sync)
+- Positional looping siren sound
+- **Redstone:** each rising edge (OFF → ON) toggles enabled; held signal does not re-toggle; falling edge does nothing
+- Outputs a redstone signal while alarming (feedback from own output is ignored while updating)
+
+## Commands (operator)
+
+| Command | Description |
+|---|---|
+| `/gustline status` | Cell count and wind |
+| `/gustline rain` | Spawn a rain cell |
+| `/gustline thunder` | Spawn a thunder cell |
+| `/gustline twister [size]` | Spawn a twister (`1`–`10`) |
+| `/gustline meteor [size]` | Spawn a meteorite (`1`–`20`) |
+| `/gustline clear` | Clear active weather content |
+
+## Localization
+
+- English (`en_us`)
+- Ukrainian (`uk_ua`)
+- Russian (`ru_ru`)
+
+## Build
 
 ```bat
-gradlew.bat build
+gradlew.bat clean build
 ```
 
-Готовый файл: `build/libs/gustline-0.1.2.jar`.
+Output JAR: `build/libs/gustline-0.1.28.jar`
+
+## Install
+
+1. Install Fabric Loader for 1.21.1 and Fabric API
+2. Drop `gustline-0.1.28.jar` into the instance `mods` folder
+3. Remove any older `gustline-*.jar` files
+
+## License
+
+MIT — see [LICENSE](LICENSE).
+
+## Links
+
+- Source: https://github.com/e3ddd/weather-storms-fabric
