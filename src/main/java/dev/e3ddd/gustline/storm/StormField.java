@@ -199,8 +199,11 @@ public final class StormField extends SavedData {
 			}
 			return cell.life <= 0;
 		});
-		if (hadCells && this.cells.isEmpty() && this.tracks.isEmpty()) {
-			this.scheduleNextStorm(level);
+		if (hadCells && this.cells.isEmpty()) {
+			WindDamage.clearPending();
+			if (this.tracks.isEmpty()) {
+				this.scheduleNextStorm(level);
+			}
 		}
 		this.tickTracks(level);
 		this.trySpawn(level);
@@ -250,6 +253,13 @@ public final class StormField extends SavedData {
 				removed++;
 			}
 		}
+		// Stop environmental destruction immediately; leave in-flight FallingTreeEntity animations alone.
+		this.windStrength = 2;
+		this.targetStrength = 2;
+		this.targetGust = 0.0f;
+		this.gustIntensity = 0.0f;
+		this.tornadoSpawnCooldown = 0;
+		WindDamage.clearPending();
 		this.scheduleNextStorm(level);
 		this.setDirty();
 		this.sync(level);

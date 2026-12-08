@@ -43,6 +43,107 @@ public final class RadarDisplayPainter {
 		fill(argb, 0xFF000000);
 	}
 
+	/** Portable detector scope: player-centered, yaw-relative, tornado-only. */
+	public static Overlay paintPortable(
+			int[] argb,
+			double playerX,
+			double playerZ,
+			float yawDeg,
+			List<TwisterBlip> twisters,
+			long gameTime,
+			float range
+	) {
+		fill(argb, 0xFF0A2218);
+		int cx = SIZE / 2;
+		int cy = SIZE / 2;
+		int radius = SIZE / 2 - 14;
+		drawCircle(argb, cx, cy, radius, 0xFF3AD07A);
+		drawCircle(argb, cx, cy, radius * 2 / 3, 0xFF48E090);
+		drawCircle(argb, cx, cy, radius / 3, 0xFF56F0A0);
+		hline(argb, cx - radius, cx + radius, cy, 0xAA55FFAA);
+		vline(argb, cx, cy - radius, cy + radius, 0xAA55FFAA);
+
+		float sweep = (gameTime % 60) / 60.0f * ((float) Math.PI * 2.0f);
+		for (int i = 0; i < 26; i++) {
+			float a = sweep - i * 0.035f;
+			float fade = 1.0f - i / 26.0f;
+			int alpha = Math.round(220 * fade);
+			int color = (alpha << 24) | 0x66FF99;
+			int x1 = cx + Math.round(Mth.cos(a) * radius);
+			int y1 = cy + Math.round(Mth.sin(a) * radius);
+			drawLine(argb, cx, cy, x1, y1, color);
+		}
+
+		float yaw = yawDeg * ((float) Math.PI / 180.0f);
+		float cos = Mth.cos(-yaw);
+		float sin = Mth.sin(-yaw);
+		float scale = radius / Math.max(8.0f, range);
+
+		TwisterBlip nearest = null;
+		double nearestDist = Double.MAX_VALUE;
+		for (TwisterBlip blip : twisters) {
+			double dx = blip.x() - playerX;
+			double dz = blip.z() - playerZ;
+			double dist = Math.sqrt(dx * dx + dz * dz);
+			if (dist < nearestDist) {
+				nearestDist = dist;
+				nearest = blip;
+			}
+			float rx = (float) (dx * cos - dz * sin);
+			float rz = (float) (dx * sin + dz * cos);
+			int marker = Math.max(4, 3 + blip.size() / 2);
+			float maxR = Math.max(1f, radius - marker - 4);
+			float pxF = rx * scale;
+			float pzF = rz * scale;
+			float len = Mth.sqrt(pxF * pxF + pzF * pzF);
+			if (len > maxR && len > 1.0e-3f) {
+				float f = maxR / len;
+				pxF *= f;
+				pzF *= f;
+			}
+			int px = cx + Math.round(pxF);
+			int pz = cy + Math.round(pzF);
+			int fill = intensityColor(blip.size(), blip.predicted());
+			fillDisk(argb, px, pz, marker, fill);
+			if (nearest == blip) {
+				drawCircle(argb, px, pz, Math.min(marker + 3, radius - 2), 0xAAFF3333);
+			}
+		}
+
+		// Player marker (always up).
+		fillRect(argb, cx - 2, cy - 6, cx + 2, cy + 3, 0xFFAAFFCC);
+		fillRect(argb, cx - 4, cy - 2, cx + 4, cy + 2, 0xFF66FF99);
+		drawLine(argb, cx, cy - 7, cx - 4, cy - 1, 0xFFE0FFE8);
+		drawLine(argb, cx, cy - 7, cx + 4, cy - 1, 0xFFE0FFE8);
+
+		// Compass + range baked into pixels so they stay inside the screen.
+		int label = 0xFFE8FFE8;
+		drawGlyphScaled(argb, cx - 3, cy - radius + 4, 'N', label, 2);
+		drawGlyphScaled(argb, cx + radius - 14, cy - 5, 'E', label, 2);
+		drawGlyphScaled(argb, cx - 3, cy + radius - 16, 'S', label, 2);
+		drawGlyphScaled(argb, cx - radius + 4, cy - 5, 'W', label, 2);
+		String rangeText = "RANGE:" + (int) range + "m";
+		drawTinyStringScaled(argb, cx - rangeText.length() * 4, cy + radius - 8, rangeText, 0xFFB8FFD0, 2);
+
+		return new Overlay(List.of(), nearest != null);
+	}
+
+	private static int intensityColor(int size, boolean predicted) {
+		if (predicted) {
+			return 0xAA99CCFF;
+		}
+		if (size >= 8) {
+			return 0xFFFF3030;
+		}
+		if (size >= 5) {
+			return 0xFFFF7722;
+		}
+		if (size >= 3) {
+			return 0xFFFFCC33;
+		}
+		return 0xFFFFFF66;
+	}
+
 	public static Overlay paint(
 			int[] argb,
 			RadarMode mode,
@@ -305,5 +406,63 @@ public final class RadarDisplayPainter {
 		int rightZ = tipZ - Math.round(nz * 5 - pz * 3);
 		drawLine(argb, tipX, tipZ, leftX, leftZ, color);
 		drawLine(argb, tipX, tipZ, rightX, rightZ, color);
+	}
+
+	private static void drawTinyString(int[] argb, int x, int y, String text, int color) {
+		drawTinyStringScaled(argb, x, y, text, color, 1);
+	}
+
+	private static void drawTinyStringScaled(int[] argb, int x, int y, String text, int color, int scale) {
+		int cursor = x;
+		int step = 4 * scale;
+		for (int i = 0; i < text.length(); i++) {
+			drawGlyphScaled(argb, cursor, y, text.charAt(i), color, scale);
+			cursor += step;
+		}
+	}
+
+	private static void drawGlyph(int[] argb, int x, int y, char ch, int color) {
+		drawGlyphScaled(argb, x, y, ch, color, 1);
+	}
+
+	private static void drawGlyphScaled(int[] argb, int x, int y, char ch, int color, int scale) {
+		int bits = switch (Character.toUpperCase(ch)) {
+			case 'N' -> 0b101_101_111_101_101;
+			case 'E' -> 0b111_100_111_100_111;
+			case 'S' -> 0b111_100_111_001_111;
+			case 'W' -> 0b101_101_101_111_010;
+			case 'R' -> 0b110_101_110_101_101;
+			case 'A' -> 0b010_101_111_101_101;
+			case 'G' -> 0b011_100_101_101_011;
+			case 'M' -> 0b101_111_101_101_101;
+			case ':' -> 0b000_010_000_010_000;
+			case '0' -> 0b111_101_101_101_111;
+			case '1' -> 0b010_110_010_010_111;
+			case '2' -> 0b111_001_111_100_111;
+			case '3' -> 0b111_001_111_001_111;
+			case '4' -> 0b101_101_111_001_001;
+			case '5' -> 0b111_100_111_001_111;
+			case '6' -> 0b111_100_111_101_111;
+			case '7' -> 0b111_001_001_001_001;
+			case '8' -> 0b111_101_111_101_111;
+			case '9' -> 0b111_101_111_001_111;
+			default -> 0;
+		};
+		int s = Math.max(1, scale);
+		for (int row = 0; row < 5; row++) {
+			for (int col = 0; col < 3; col++) {
+				if ((bits & (1 << (14 - (row * 3 + col)))) != 0) {
+					for (int dy = 0; dy < s; dy++) {
+						for (int dx = 0; dx < s; dx++) {
+							int px = x + col * s + dx;
+							int py = y + row * s + dy;
+							if ((px | py) >= 0 && px < SIZE && py < SIZE) {
+								argb[py * SIZE + px] = color;
+							}
+						}
+					}
+				}
+			}
+		}
 	}
 }

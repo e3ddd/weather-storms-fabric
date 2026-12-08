@@ -2,11 +2,13 @@ package dev.e3ddd.gustline;
 
 import dev.e3ddd.gustline.command.GustlineCommands;
 import dev.e3ddd.gustline.block.SirenBlockEntity;
+import dev.e3ddd.gustline.network.DetectorSyncPayload;
 import dev.e3ddd.gustline.network.OpenRadarPayload;
 import dev.e3ddd.gustline.network.OpenSirenPayload;
 import dev.e3ddd.gustline.network.RadarRequestPayload;
 import dev.e3ddd.gustline.network.SirenUpdatePayload;
 import dev.e3ddd.gustline.network.StormSyncPayload;
+import dev.e3ddd.gustline.storm.PortableDetectorSync;
 import dev.e3ddd.gustline.registry.GustlineBlockEntities;
 import dev.e3ddd.gustline.registry.GustlineBlocks;
 import dev.e3ddd.gustline.registry.GustlineEntities;
@@ -41,6 +43,7 @@ public final class Gustline implements ModInitializer {
 		PayloadTypeRegistry.playS2C().register(StormSyncPayload.TYPE, StormSyncPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(OpenRadarPayload.TYPE, OpenRadarPayload.CODEC);
 		PayloadTypeRegistry.playS2C().register(OpenSirenPayload.TYPE, OpenSirenPayload.CODEC);
+		PayloadTypeRegistry.playS2C().register(DetectorSyncPayload.TYPE, DetectorSyncPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(RadarRequestPayload.TYPE, RadarRequestPayload.CODEC);
 		PayloadTypeRegistry.playC2S().register(SirenUpdatePayload.TYPE, SirenUpdatePayload.CODEC);
 		ServerPlayNetworking.registerGlobalReceiver(RadarRequestPayload.TYPE, (payload, context) -> {
@@ -66,13 +69,17 @@ public final class Gustline implements ModInitializer {
 			// Block-entity sync only — do not re-open the GUI via OpenSirenPayload
 		});
 		GustlineCommands.register();
-		ServerTickEvents.END_WORLD_TICK.register(level -> StormField.get(level).tick(level));
+		ServerTickEvents.END_WORLD_TICK.register(level -> {
+			StormField.get(level).tick(level);
+			PortableDetectorSync.tick(level);
+		});
 		LOGGER.info("Gustline ready (build {})", Gustline.class.getPackage().getImplementationVersion() != null
 				? Gustline.class.getPackage().getImplementationVersion()
 				: "dev");
 		LOGGER.info("[Gustline] Registered entities: twister={}, meteorite={}, falling_tree={}",
 				GustlineEntities.TWISTER, GustlineEntities.METEORITE, GustlineEntities.FALLING_TREE);
 		LOGGER.info("[Gustline] Registered blocks: storm_radar, twister_radar, tornado_siren, radar_monitor");
+		LOGGER.info("[Gustline] Registered items: storm_whistle, portable_tornado_detector");
 	}
 
 	public static ResourceLocation id(String path) {

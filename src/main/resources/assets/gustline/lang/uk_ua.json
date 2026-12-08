@@ -1,6 +1,7 @@
 {
 	"itemGroup.gustline": "Gustline",
 	"item.gustline.storm_whistle": "Свисток бурі",
+	"item.gustline.portable_tornado_detector": "Портативний детектор торнадо",
 	"block.gustline.storm_radar": "Радар грози",
 	"block.gustline.twister_radar": "Радар смерчу",
 	"block.gustline.radar_monitor": "Монітор радара",

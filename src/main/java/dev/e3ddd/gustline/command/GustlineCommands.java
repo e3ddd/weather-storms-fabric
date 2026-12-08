@@ -7,13 +7,19 @@ import dev.e3ddd.gustline.entity.MeteoriteEntity;
 import dev.e3ddd.gustline.entity.TwisterEntity;
 import dev.e3ddd.gustline.storm.StormField;
 import dev.e3ddd.gustline.storm.StormKind;
+import dev.e3ddd.gustline.storm.WindDamage;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 
 import java.util.Locale;
 
@@ -48,6 +54,13 @@ public final class GustlineCommands {
 								.then(Commands.argument("size", IntegerArgumentType.integer(1, 20))
 										.executes(context -> meteor(context.getSource(), IntegerArgumentType.getInteger(context, "size")))))
 						.then(Commands.literal("clear").executes(GustlineCommands::clear))
+						.then(Commands.literal("inspect")
+								.executes(context -> inspectLook(context.getSource()))
+								.then(Commands.argument("pos", BlockPosArgument.blockPos())
+										.executes(context -> inspectPos(
+												context.getSource(),
+												BlockPosArgument.getLoadedBlockPos(context, "pos")
+										))))
 		));
 	}
 
@@ -144,6 +157,27 @@ public final class GustlineCommands {
 		CommandSourceStack source = context.getSource();
 		int removed = StormField.get(source.getLevel()).clear(source.getLevel());
 		source.sendSuccess(() -> Component.translatable("gustline.command.clear", removed), true);
+		return Command.SINGLE_SUCCESS;
+	}
+
+	private static int inspectLook(CommandSourceStack source) {
+		if (!(source.getEntity() instanceof ServerPlayer player)) {
+			source.sendFailure(Component.literal("Stand in-world and look at a block, or use /gustline inspect <x> <y> <z>"));
+			return 0;
+		}
+		HitResult hit = player.pick(8.0, 0.0f, false);
+		if (!(hit instanceof BlockHitResult blockHit) || hit.getType() == HitResult.Type.MISS) {
+			source.sendFailure(Component.literal("Look at a block within reach, or pass coordinates"));
+			return 0;
+		}
+		return inspectPos(source, blockHit.getBlockPos());
+	}
+
+	private static int inspectPos(CommandSourceStack source, BlockPos pos) {
+		ServerLevel level = source.getLevel();
+		StormField field = StormField.get(level);
+		String report = WindDamage.diagnoseDetailed(level, field, pos);
+		source.sendSuccess(() -> Component.literal("[Gustline] " + report), false);
 		return Command.SINGLE_SUCCESS;
 	}
 }

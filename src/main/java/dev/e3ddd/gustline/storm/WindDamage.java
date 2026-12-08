@@ -29,6 +29,7 @@ import java.util.Set;
 public final class WindDamage {
 	private static final int MAX_LOGS = 28;
 	private static final int MAX_LEAVES = 64;
+	private static final String WIND_DEBRIS_TAG = "gustline_wind_debris";
 
 	private static int budget;
 	private static int treeCooldown;
@@ -40,16 +41,32 @@ public final class WindDamage {
 	private static int dbgReinforce;
 	private static int dbgExpose;
 	private static int dbgDestroyed;
+	private static int dbgMissChance;
 
 	private WindDamage() {
+	}
+
+	/** Call when storms are cleared / inactive — stop new environmental destruction. */
+	public static void clearPending() {
+		treeCooldown = 0;
+		evalCooldown.clear();
+		dbgEval = dbgVulnerable = dbgResist = dbgReinforce = dbgExpose = dbgDestroyed = dbgMissChance = 0;
 	}
 
 	public static void tick(ServerLevel level, StormField field) {
 		if (!GustlineConfig.windPhysicsEnabled) {
 			return;
 		}
+		// Destruction requires an active storm cell. Lingering wind alone must not keep felling trees.
+		if (!hasActiveStormCell(field)) {
+			if (treeCooldown > 0 || !evalCooldown.isEmpty()) {
+				clearPending();
+			}
+			return;
+		}
+
 		int strength = field.windStrength();
-		if (strength < 6) {
+		if (strength < 4) {
 			return;
 		}
 		if (treeCooldown > 0) {
@@ -76,14 +93,23 @@ public final class WindDamage {
 			if (budget <= 0) {
 				break;
 			}
+			// Re-check every player loop: clear mid-tick must stop immediately.
+			if (!hasActiveStormCell(field) || field.windStrength() < 4) {
+				clearPending();
+				return;
+			}
+			strength = field.windStrength();
 			BlockPos origin = player.blockPosition();
-			int radius = 12 + strength;
-			if (strength >= 6 && time % 10 == 0) {
+			int radius = 10 + strength;
+			if (strength >= 4 && time % 10 == 0) {
 				damageVegetation(level, origin, radius, strength, random);
 			}
-			if (GustlineConfig.treeDamageEnabled && strength >= 7 && treeCooldown <= 0 && random.nextFloat() < treeChance(strength)) {
+			if (GustlineConfig.treeDamageEnabled
+					&& strength >= GustlineConfig.treeMinStrength
+					&& treeCooldown <= 0
+					&& random.nextFloat() < treeChance(strength)) {
 				if (tryFellTree(level, origin, radius, strength, nx, nz, random)) {
-					treeCooldown = 18 + random.nextInt(28);
+					treeCooldown = Math.max(6, GustlineConfig.treeCooldownTicks - strength);
 				}
 			}
 			if (GustlineConfig.structuralDamageEnabled
@@ -93,26 +119,38 @@ public final class WindDamage {
 			}
 		}
 
-		if (GustlineConfig.structuralDebugLog && time % 100 == 0 && (dbgEval > 0 || dbgDestroyed > 0)) {
+		if (GustlineConfig.structuralDebugLog && time % 100 == 0 && (dbgEval > 0 || dbgDestroyed > 0 || dbgMissChance > 0)) {
 			Gustline.LOGGER.info(
-					"[Gustline] WindStruct eval={} vuln={} resist={} reinforce={} expose={} destroyed={}",
-					dbgEval, dbgVulnerable, dbgResist, dbgReinforce, dbgExpose, dbgDestroyed
+					"[Gustline] WindStruct eval={} vuln={} resist={} reinforce={} expose={} missChance={} destroyed={} strength={} cells={}",
+					dbgEval, dbgVulnerable, dbgResist, dbgReinforce, dbgExpose, dbgMissChance, dbgDestroyed,
+					field.windStrength(), field.cells().size()
 			);
-			dbgEval = dbgVulnerable = dbgResist = dbgReinforce = dbgExpose = dbgDestroyed = 0;
+			dbgEval = dbgVulnerable = dbgResist = dbgReinforce = dbgExpose = dbgDestroyed = dbgMissChance = 0;
 		}
 	}
 
+	public static boolean hasActiveStormCell(StormField field) {
+		return !field.cells().isEmpty();
+	}
+
 	private static float treeChance(int strength) {
-		return switch (strength) {
-			case 7 -> 0.18f;
-			case 8 -> 0.30f;
-			case 9 -> 0.42f;
-			default -> strength >= 10 ? 0.58f : 0.0f;
+		if (strength < GustlineConfig.treeMinStrength) {
+			return 0.0f;
+		}
+		float mult = switch (strength) {
+			case 4 -> 1.0f;
+			case 5 -> 2.0f;
+			case 6 -> 4.0f;
+			case 7 -> 7.0f;
+			case 8 -> 12.0f;
+			case 9 -> 20.0f;
+			default -> strength >= 10 ? 30.0f : 0.0f;
 		};
+		return Mth.clamp(GustlineConfig.treeBaseChance * mult, 0.0f, 0.95f);
 	}
 
 	private static void damageVegetation(ServerLevel level, BlockPos origin, int radius, int strength, RandomSource random) {
-		int attempts = 8 + strength * 2;
+		int attempts = 4 + strength;
 		for (int i = 0; i < attempts && budget > 0; i++) {
 			int x = origin.getX() + random.nextInt(radius * 2 + 1) - radius;
 			int z = origin.getZ() + random.nextInt(radius * 2 + 1) - radius;
@@ -123,7 +161,7 @@ public final class WindDamage {
 			BlockPos pos = new BlockPos(x, y, z);
 			BlockState state = level.getBlockState(pos);
 			if (state.is(GustlineBlockTags.WIND_LEAVES) || state.is(BlockTags.LEAVES) || state.is(BlockTags.REPLACEABLE)) {
-				if (random.nextFloat() < 0.45f + strength * 0.05f) {
+				if (random.nextFloat() < 0.35f + strength * 0.04f) {
 					level.destroyBlock(pos, true);
 					budget--;
 				}
@@ -143,14 +181,18 @@ public final class WindDamage {
 			RandomSource random,
 			long time
 	) {
-		int attempts = GustlineConfig.structuralSampleAttempts + strength * 2;
+		int attempts = GustlineConfig.structuralSampleAttempts + strength * 3;
 		int debrisBudget = GustlineConfig.structuralMaxDebris - countWindDebris(level, origin);
 		if (debrisBudget <= 0) {
 			return;
 		}
 
-		for (int i = 0; i < attempts && budget > 0 && debrisBudget > 0; i++) {
-			// Sample vertical walls around the player — not heightmap surface only.
+		// Pass A: scan vertical columns near the player for exposed wall faces (player-built walls).
+		int columnAttempts = Math.max(12, attempts / 2);
+		for (int i = 0; i < columnAttempts && budget > 0 && debrisBudget > 0; i++) {
+			if (!hasActiveStormCell(field) || field.windStrength() < GustlineConfig.structuralMinStrengthLoose) {
+				return;
+			}
 			int x = origin.getX() + random.nextInt(radius * 2 + 1) - radius;
 			int z = origin.getZ() + random.nextInt(radius * 2 + 1) - radius;
 			if (!level.hasChunkAt(new BlockPos(x, origin.getY(), z))) {
@@ -159,25 +201,50 @@ public final class WindDamage {
 			if (!inActiveStormArea(field, x, z)) {
 				continue;
 			}
-
-			int y;
-			if ((i & 1) == 0) {
-				// Player-relative vertical band (walls, houses, caves openings).
-				y = origin.getY() + random.nextInt(12) - 2;
-			} else {
-				int surface = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-				y = surface - 1 - random.nextInt(Math.min(6, 2 + strength / 2));
+			for (int dy = -1; dy <= 8 && budget > 0 && debrisBudget > 0; dy++) {
+				int y = origin.getY() + dy;
+				if (y < level.getMinBuildHeight() + 1 || y > level.getMaxBuildHeight() - 1) {
+					continue;
+				}
+				BlockPos pos = new BlockPos(x, y, z);
+				BlockState state = level.getBlockState(pos);
+				if (state.isAir() || !isTaggedDestructible(state, strength)) {
+					continue;
+				}
+				// Cheap windward air check before full pipeline.
+				if (isReinforcingSolid(level, pos.relative(windDir.getOpposite()))) {
+					continue;
+				}
+				if (tryDestroyBlock(level, pos, strength, nx, nz, windDir, random, time, true)) {
+					budget--;
+					debrisBudget--;
+					break; // one destroy per column sample
+				}
 			}
-			if (y < level.getMinBuildHeight() + 1 || y > level.getMaxBuildHeight() - 1) {
+		}
+
+		// Pass B: additional random vertical samples.
+		for (int i = 0; i < attempts && budget > 0 && debrisBudget > 0; i++) {
+			if (!hasActiveStormCell(field)) {
+				return;
+			}
+			int x = origin.getX() + random.nextInt(radius * 2 + 1) - radius;
+			int z = origin.getZ() + random.nextInt(radius * 2 + 1) - radius;
+			if (!level.hasChunkAt(new BlockPos(x, origin.getY(), z))) {
 				continue;
 			}
-
+			if (!inActiveStormArea(field, x, z)) {
+				continue;
+			}
+			int y = origin.getY() + random.nextInt(10) - 1;
+			if (y < level.getMinBuildHeight() + 1) {
+				continue;
+			}
 			BlockPos pos = new BlockPos(x, y, z);
-			if (!tryDestroyBlock(level, pos, strength, nx, nz, windDir, random, time)) {
-				continue;
+			if (tryDestroyBlock(level, pos, strength, nx, nz, windDir, random, time, false)) {
+				budget--;
+				debrisBudget--;
 			}
-			budget--;
-			debrisBudget--;
 		}
 	}
 
@@ -189,7 +256,8 @@ public final class WindDamage {
 			float nz,
 			Direction windDir,
 			RandomSource random,
-			long time
+			long time,
+			boolean forceChance
 	) {
 		long key = pos.asLong();
 		Long last = evalCooldown.get(key);
@@ -199,29 +267,22 @@ public final class WindDamage {
 		evalCooldown.put(key, time);
 		dbgEval++;
 
-		if (level.getBlockEntity(pos) != null) {
-			dbgResist++;
-			return false;
-		}
-		BlockState state = level.getBlockState(pos);
-		if (state.isAir()) {
-			return false;
-		}
-		if (!isDestructible(level, pos, state, strength)) {
-			dbgResist++;
+		String reason = diagnose(level, pos, strength, windDir);
+		if (!"eligible".equals(reason)) {
+			switch (reason) {
+				case "block_entity", "air", "fluid", "immune", "unbreakable", "not_tagged", "below_strength" -> dbgResist++;
+				case "not_exposed" -> dbgExpose++;
+				case "reinforced" -> dbgReinforce++;
+				default -> {
+				}
+			}
 			return false;
 		}
 		dbgVulnerable++;
-		if (!isWindExposed(level, pos, windDir)) {
-			dbgExpose++;
-			return false;
-		}
-		if (wallThickness(level, pos, windDir) >= 2) {
-			dbgReinforce++;
-			return false;
-		}
-		float chance = destroyChance(state, strength);
+		BlockState state = level.getBlockState(pos);
+		float chance = forceChance ? Math.max(destroyChance(state, strength), 0.55f) : destroyChance(state, strength);
 		if (chance <= 0.0f || random.nextFloat() > chance) {
+			dbgMissChance++;
 			return false;
 		}
 		if (launchDebris(level, pos, state, nx, nz, random)) {
@@ -231,34 +292,95 @@ public final class WindDamage {
 		return false;
 	}
 
-	private static boolean inActiveStormArea(StormField field, int x, int z) {
-		if (field.windStrength() < GustlineConfig.structuralMinStrengthLoose) {
-			return false;
+	/**
+	 * Debug: why a block is eligible or rejected for wind structural destruction.
+	 * Returns "eligible" or a rejection code.
+	 */
+	public static String diagnose(ServerLevel level, BlockPos pos, int strength, Direction windDir) {
+		if (!level.hasChunkAt(pos)) {
+			return "chunk_unloaded";
 		}
-		if (field.cells().isEmpty()) {
-			return true;
+		if (level.getBlockEntity(pos) != null) {
+			return "block_entity";
 		}
-		for (StormCell cell : field.cells()) {
-			double dx = x - cell.x;
-			double dz = z - cell.z;
-			double reach = cell.radius + 32.0;
-			if (dx * dx + dz * dz <= reach * reach) {
-				return true;
-			}
+		BlockState state = level.getBlockState(pos);
+		if (state.isAir()) {
+			return "air";
 		}
-		// High wind near players still damages even outside cell edge.
-		return field.windStrength() >= 8;
-	}
-
-	private static boolean isDestructible(ServerLevel level, BlockPos pos, BlockState state, int strength) {
-		if (state.isAir() || !state.getFluidState().isEmpty()) {
-			return false;
+		if (!state.getFluidState().isEmpty()) {
+			return "fluid";
 		}
 		if (state.is(GustlineBlockTags.WIND_IMMUNE)) {
-			return false;
+			return "immune";
 		}
 		float hardness = state.getDestroySpeed(level, pos);
 		if (hardness < 0.0f) {
+			return "unbreakable";
+		}
+		boolean loose = state.is(GustlineBlockTags.WIND_LOOSE);
+		boolean weak = state.is(GustlineBlockTags.WIND_WEAK);
+		boolean planks = state.is(GustlineBlockTags.WIND_PLANKS);
+		if (!loose && !weak && !planks) {
+			return "not_tagged";
+		}
+		if (loose && strength < GustlineConfig.structuralMinStrengthLoose) {
+			return "below_strength";
+		}
+		if (weak && !loose && strength < GustlineConfig.structuralMinStrengthWeak) {
+			return "below_strength";
+		}
+		if (planks && !loose && !weak && strength < GustlineConfig.structuralMinStrengthPlanks) {
+			return "below_strength";
+		}
+		if (!isWindExposed(level, pos, windDir)) {
+			return "not_exposed";
+		}
+		int thickness = wallThickness(level, pos, windDir);
+		if (thickness >= 2) {
+			return "reinforced";
+		}
+		return "eligible";
+	}
+
+	public static String diagnoseDetailed(ServerLevel level, StormField field, BlockPos pos) {
+		float wx = field.windX();
+		float wz = field.windZ();
+		float len = Mth.sqrt(wx * wx + wz * wz);
+		float nx = len > 1.0e-4f ? wx / len : 1.0f;
+		float nz = len > 1.0e-4f ? wz / len : 0.0f;
+		Direction windDir = Direction.getNearest(nx, 0.0f, nz);
+		if (windDir.getAxis() == Direction.Axis.Y) {
+			windDir = Direction.EAST;
+		}
+		BlockState state = level.getBlockState(pos);
+		String reason = diagnose(level, pos, field.windStrength(), windDir);
+		int thickness = wallThickness(level, pos, windDir);
+		boolean exposed = isWindExposed(level, pos, windDir);
+		boolean tagged = state.is(GustlineBlockTags.WIND_LOOSE)
+				|| state.is(GustlineBlockTags.WIND_WEAK)
+				|| state.is(GustlineBlockTags.WIND_PLANKS);
+		return String.format(
+				"pos=%s block=%s strength=%d cells=%d windDir=%s exposed=%s thickness=%d tagged=%s loose=%s weak=%s planks=%s immune=%s result=%s chance=%.2f activeStorm=%s",
+				pos.toShortString(),
+				state.getBlock().getName().getString(),
+				field.windStrength(),
+				field.cells().size(),
+				windDir,
+				exposed,
+				thickness,
+				tagged,
+				state.is(GustlineBlockTags.WIND_LOOSE),
+				state.is(GustlineBlockTags.WIND_WEAK),
+				state.is(GustlineBlockTags.WIND_PLANKS),
+				state.is(GustlineBlockTags.WIND_IMMUNE),
+				reason,
+				destroyChance(state, field.windStrength()),
+				hasActiveStormCell(field)
+		);
+	}
+
+	private static boolean isTaggedDestructible(BlockState state, int strength) {
+		if (state.is(GustlineBlockTags.WIND_IMMUNE)) {
 			return false;
 		}
 		if (state.is(GustlineBlockTags.WIND_LOOSE) && strength >= GustlineConfig.structuralMinStrengthLoose) {
@@ -267,29 +389,43 @@ public final class WindDamage {
 		if (state.is(GustlineBlockTags.WIND_WEAK) && strength >= GustlineConfig.structuralMinStrengthWeak) {
 			return true;
 		}
-		if (state.is(GustlineBlockTags.WIND_PLANKS) && strength >= GustlineConfig.structuralMinStrengthPlanks) {
-			return true;
+		return state.is(GustlineBlockTags.WIND_PLANKS) && strength >= GustlineConfig.structuralMinStrengthPlanks;
+	}
+
+	private static boolean inActiveStormArea(StormField field, int x, int z) {
+		if (!hasActiveStormCell(field)) {
+			return false;
+		}
+		if (field.windStrength() < GustlineConfig.structuralMinStrengthLoose) {
+			return false;
+		}
+		for (StormCell cell : field.cells()) {
+			double dx = x - cell.x;
+			double dz = z - cell.z;
+			double reach = cell.radius + 48.0;
+			if (dx * dx + dz * dz <= reach * reach) {
+				return true;
+			}
 		}
 		return false;
 	}
 
 	private static float destroyChance(BlockState state, int strength) {
-		float scale = 0.65f + strength * 0.045f;
+		float scale = 0.7f + strength * 0.05f;
 		if (state.is(GustlineBlockTags.WIND_LOOSE)) {
 			return Mth.clamp(GustlineConfig.structuralLooseChance * scale, 0.0f, 0.95f);
 		}
 		if (state.is(GustlineBlockTags.WIND_WEAK)) {
-			return Mth.clamp(GustlineConfig.structuralWeakChance * scale, 0.0f, 0.9f);
+			return Mth.clamp(GustlineConfig.structuralWeakChance * scale, 0.0f, 0.92f);
 		}
 		if (state.is(GustlineBlockTags.WIND_PLANKS)) {
-			return Mth.clamp(GustlineConfig.structuralPlankChance * (0.7f + strength * 0.04f), 0.0f, 0.55f);
+			return Mth.clamp(GustlineConfig.structuralPlankChance * (0.75f + strength * 0.05f), 0.0f, 0.6f);
 		}
 		return 0.0f;
 	}
 
 	private static boolean isWindExposed(ServerLevel level, BlockPos pos, Direction windDir) {
-		BlockPos windward = pos.relative(windDir.getOpposite());
-		return !isReinforcingSolid(level, windward);
+		return !isReinforcingSolid(level, pos.relative(windDir.getOpposite()));
 	}
 
 	private static int wallThickness(ServerLevel level, BlockPos pos, Direction windDir) {
@@ -329,15 +465,20 @@ public final class WindDamage {
 		falling.time = 1;
 		falling.hurtMarked = true;
 		falling.hasImpulse = true;
-		double speed = 0.45 + random.nextDouble() * 0.55;
-		double lift = 0.18 + random.nextDouble() * 0.28;
+		falling.addTag(WIND_DEBRIS_TAG);
+		double speed = 0.55 + random.nextDouble() * 0.65;
+		double lift = 0.22 + random.nextDouble() * 0.32;
 		falling.setDeltaMovement(nx * speed, lift, nz * speed);
 		return true;
 	}
 
 	private static int countWindDebris(ServerLevel level, BlockPos origin) {
 		AABB box = new AABB(origin).inflate(48.0);
-		return level.getEntitiesOfClass(FallingBlockEntity.class, box, FallingBlockEntity::isAlive).size();
+		return level.getEntitiesOfClass(
+				FallingBlockEntity.class,
+				box,
+				e -> e.isAlive() && e.getTags().contains(WIND_DEBRIS_TAG)
+		).size();
 	}
 
 	private static void pruneCooldowns(long time) {

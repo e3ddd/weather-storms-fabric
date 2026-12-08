@@ -1,10 +1,10 @@
 # Gustline
 
-Local weather systems for **Minecraft 1.21.1 / Fabric**: rain and thunder cells, twisters, meteorites, industrial radars, a 3×3 radar monitor, and a tornado warning siren.
+Local weather systems for **Minecraft 1.21.1 / Fabric**: rain and thunder cells, twisters, meteorites, industrial radars, a 3×3 radar monitor, a tornado warning siren, and a portable tornado detector.
 
 This is an original mod — not a Weather2 / Weather Storms port, and it does not use their code or assets.
 
-**Current version:** `0.1.28`
+**Current version:** `0.1.39`
 
 ## Requirements
 
@@ -23,12 +23,14 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 - Rain and thunder cells that drift with the wind
 - Rain cells extinguish fire on players; thunder cells strike lightning
 - While any cell is alive, vanilla rain / darker sky is driven for the world (thunder adds thunder)
+- Structural wind damage to tagged blocks when storms are active
+- Shelter / exposure fog and precipitation visuals
 
 ### Twisters
 
 - Funnel entities with debris physics (pull / orbit blocks and entities)
 - Volumetric client renderer when safe; particle fallback under active Iris shader packs
-- Predicted tracks feed radar and siren systems
+- Predicted tracks feed radar, siren, and portable detector systems
 
 ### Meteorites
 
@@ -39,6 +41,18 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 
 - Tool that summons a short rain cell ahead of the player (15s cooldown)
 - Available in the Gustline creative tab / Tools & Utilities
+
+### Portable Tornado Detector (`gustline:portable_tornado_detector`)
+
+- Compact handheld industrial radar with a live on-item display
+- Default detection radius: **128** blocks (configurable)
+- Player-centered scope; tornado markers rotate with player yaw
+- Intensity-colored markers, animated sweep, compass, range readout
+- Status line shows nearest tornado distance + F-scale, or **NO TORNADO**
+- Hold **RMB** for a two-handed map-style inspection pose (larger, face-on, both hands); release to return to one-handed hold
+- Periodic proximity warning beeps (configurable; stops when not held / no tornadoes)
+- Nearby tornado data syncs about twice per second while held
+- Crafted with iron, copper, redstone, and a compass
 
 ### Storm Radar & Twister Radar
 
@@ -58,7 +72,12 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 ### Tornado Warning Siren (`gustline:tornado_siren`)
 
 - Tall industrial model with rotating head and lamp when alarming
-- Automatic tornado detection within configured range
+- Maximum detection radius: **256** blocks (configurable)
+- Always alarms for tornadoes within the **100**-block danger zone (configurable)
+- Between danger and max range: alarms only if the tornado is approaching and its predicted trajectory intersects the danger zone
+- Server-side detection; alarm state synced to clients
+- **3**-second deactivation delay to avoid rapid sound switching (configurable)
+- Manual / redstone disable remains immediate and authoritative
 - Custom GUI: volume knob / slider, master ON/OFF, status
 - Per-block volume and enabled state (NBT + sync)
 - Positional looping siren sound
@@ -75,6 +94,7 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 | `/gustline twister [size]` | Spawn a twister (`1`–`10`) |
 | `/gustline meteor [size]` | Spawn a meteorite (`1`–`20`) |
 | `/gustline clear` | Clear active weather content |
+| `/gustline inspect` | Storm / wind damage diagnostics |
 
 ## Localization
 
@@ -88,19 +108,19 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 gradlew.bat clean build
 ```
 
-Output JAR: `build/libs/gustline-0.1.34.jar`
+Output JAR: `build/libs/gustline-0.1.39.jar`
 
 ## Download
 
 Prebuilt mod JAR (GitHub Releases):
 
 - https://github.com/e3ddd/weather-storms-fabric/releases/latest
-- Direct: [gustline-0.1.34.jar](https://github.com/e3ddd/weather-storms-fabric/releases/download/v0.1.34/gustline-0.1.34.jar)
+- Direct: [gustline-0.1.39.jar](https://github.com/e3ddd/weather-storms-fabric/releases/download/v0.1.39/gustline-0.1.39.jar)
 
 ## Install
 
 1. Install Fabric Loader for 1.21.1 and Fabric API
-2. Drop `gustline-0.1.34.jar` into the instance `mods` folder
+2. Drop `gustline-0.1.39.jar` into the instance `mods` folder
 3. Remove any older `gustline-*.jar` files
 
 ## License

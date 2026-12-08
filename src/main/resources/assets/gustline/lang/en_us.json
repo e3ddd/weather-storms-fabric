@@ -1,6 +1,7 @@
 {
 	"itemGroup.gustline": "Gustline",
 	"item.gustline.storm_whistle": "Storm Whistle",
+	"item.gustline.portable_tornado_detector": "Portable Tornado Detector",
 	"block.gustline.storm_radar": "Storm Radar",
 	"block.gustline.twister_radar": "Twister Radar",
 	"block.gustline.radar_monitor": "Radar Monitor",

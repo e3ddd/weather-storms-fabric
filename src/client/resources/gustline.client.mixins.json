@@ -1,0 +1,12 @@
+{
+	"required": true,
+	"package": "dev.e3ddd.gustline.mixin.client",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"ItemInHandRendererAccessor",
+		"net.minecraft.client.renderer.GustlineItemInHandRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

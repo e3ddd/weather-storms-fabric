@@ -15,6 +15,12 @@
 		"main": ["dev.e3ddd.gustline.Gustline"],
 		"client": ["dev.e3ddd.gustline.client.GustlineClient"]
 	},
+	"mixins": [
+		{
+			"config": "gustline.client.mixins.json",
+			"environment": "client"
+		}
+	],
 	"depends": {
 		"fabricloader": ">=0.16.9",
 		"minecraft": "~1.21.1",

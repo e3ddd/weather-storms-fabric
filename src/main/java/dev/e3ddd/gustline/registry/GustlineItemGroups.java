@@ -21,6 +21,7 @@ public final class GustlineItemGroups {
 						entries.accept(GustlineBlocks.RADAR_MONITOR_ITEM);
 						entries.accept(GustlineBlocks.TORNADO_SIREN_ITEM);
 						entries.accept(GustlineItems.STORM_WHISTLE);
+						entries.accept(GustlineItems.PORTABLE_TORNADO_DETECTOR);
 					})
 					.build()
 	);

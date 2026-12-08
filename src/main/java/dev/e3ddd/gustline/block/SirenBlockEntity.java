@@ -148,49 +148,76 @@ public class SirenBlockEntity extends BlockEntity {
 		StormField field = StormField.get(level);
 		double sx = this.worldPosition.getX() + 0.5;
 		double sz = this.worldPosition.getZ() + 0.5;
-		double radius = GustlineConfig.sirenDetectionRadius;
-		double radiusSq = radius * radius;
-		float windX = field.windX();
-		float windZ = field.windZ();
-		double windLen = Math.sqrt(windX * windX + windZ * windZ);
+		double maxRange = GustlineConfig.sirenDetectionRadius;
+		double danger = GustlineConfig.sirenDangerRadius;
+		double maxSq = maxRange * maxRange;
 
 		for (TwisterTrack track : field.tracks()) {
-			double dx = track.x - sx;
-			double dz = track.z - sz;
-			double distSq = dx * dx + dz * dz;
-			if (distSq > radiusSq) {
-				continue;
-			}
-			double dist = Math.sqrt(distSq);
-			double danger = 72.0 + track.size * 14.0;
-			if (dist <= danger) {
-				return true;
-			}
-			if (dist < 1.0e-3) {
-				return true;
-			}
-			double inv = 1.0 / dist;
-			double toSirenX = -dx * inv;
-			double toSirenZ = -dz * inv;
-			double moveX = windX;
-			double moveZ = windZ;
-			if (windLen > 1.0e-4) {
-				moveX /= windLen;
-				moveZ /= windLen;
-			}
-			double approach = moveX * toSirenX + moveZ * toSirenZ;
-			double intensity = 0.55 + track.size * 0.08;
-			double approachRange = radius * (0.45 + intensity * 0.35);
-			if (approach > 0.15 && dist <= approachRange) {
-				return true;
-			}
-			if (!track.active || track.formIn > 0) {
-				if (approach > 0.05 && dist <= radius * 0.85) {
-					return true;
+			double tx = track.x;
+			double tz = track.z;
+			double vx = field.windX();
+			double vz = field.windZ();
+			var entity = level.getEntity(track.id);
+			if (entity != null) {
+				var vel = entity.getDeltaMovement();
+				if (vel.horizontalDistanceSqr() > 1.0e-6) {
+					vx = vel.x;
+					vz = vel.z;
 				}
+				tx = entity.getX();
+				tz = entity.getZ();
+			}
+			if (threatensSiren(sx, sz, tx, tz, vx, vz, maxSq, danger)) {
+				return true;
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Always alarm within danger radius. Between danger and max range, only if approaching
+	 * and predicted path intersects the danger disk.
+	 */
+	static boolean threatensSiren(double sx, double sz, double tx, double tz, double vx, double vz, double maxSq, double danger) {
+		double dx = tx - sx;
+		double dz = tz - sz;
+		double distSq = dx * dx + dz * dz;
+		if (distSq > maxSq) {
+			return false;
+		}
+		double dist = Math.sqrt(distSq);
+		if (dist <= danger) {
+			return true;
+		}
+		double speedSq = vx * vx + vz * vz;
+		if (speedSq < 1.0e-8) {
+			return false;
+		}
+		// Approaching the siren?
+		double toSirenX = sx - tx;
+		double toSirenZ = sz - tz;
+		double approach = vx * toSirenX + vz * toSirenZ;
+		if (approach <= 0.0) {
+			return false;
+		}
+		return trajectoryIntersectsDisk(tx, tz, vx, vz, sx, sz, danger);
+	}
+
+	static boolean trajectoryIntersectsDisk(double tx, double tz, double vx, double vz, double sx, double sz, double radius) {
+		double ox = tx - sx;
+		double oz = tz - sz;
+		double a = vx * vx + vz * vz;
+		if (a < 1.0e-8) {
+			return ox * ox + oz * oz <= radius * radius;
+		}
+		// Closest approach time along ray t >= 0
+		double t = -(ox * vx + oz * vz) / a;
+		if (t < 0.0) {
+			return false;
+		}
+		double cx = ox + vx * t;
+		double cz = oz + vz * t;
+		return cx * cx + cz * cz <= radius * radius;
 	}
 
 	private void setAlarming(boolean value) {

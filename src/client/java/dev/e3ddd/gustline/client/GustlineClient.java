@@ -2,6 +2,7 @@ package dev.e3ddd.gustline.client;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import dev.e3ddd.gustline.Gustline;
+import dev.e3ddd.gustline.network.DetectorSyncPayload;
 import dev.e3ddd.gustline.network.OpenRadarPayload;
 import dev.e3ddd.gustline.network.OpenSirenPayload;
 import dev.e3ddd.gustline.network.StormSyncPayload;
@@ -28,6 +29,7 @@ public final class GustlineClient implements ClientModInitializer {
 		GustlineShaders.register();
 		TwisterVolumeRenderer.register();
 		StormAtmosphere.register();
+		ClientPortableDetector.register();
 		ModelLoadingPlugin.register(ctx -> ctx.addModels(RadarBlockEntityRenderer.ANTENNA_MODEL));
 		EntityRendererRegistry.register(GustlineEntities.TWISTER, TwisterRenderer::new);
 		EntityRendererRegistry.register(GustlineEntities.METEORITE, MeteoriteRenderer::new);
@@ -54,6 +56,9 @@ public final class GustlineClient implements ClientModInitializer {
 		ClientPlayNetworking.registerGlobalReceiver(OpenSirenPayload.TYPE, (payload, context) ->
 				context.client().execute(() -> ClientSiren.openOrUpdate(payload))
 		);
+		ClientPlayNetworking.registerGlobalReceiver(DetectorSyncPayload.TYPE, (payload, context) ->
+				context.client().execute(() -> ClientPortableDetector.accept(payload))
+		);
 		ClientTickEvents.END_CLIENT_TICK.register(client -> {
 			if (client.level == null) {
 				RadarMonitorBlockEntityRenderer.clearAll();
@@ -64,6 +69,7 @@ public final class GustlineClient implements ClientModInitializer {
 			StormVisuals.tick(client);
 			StormAtmosphere.tick(client);
 			SirenSoundManager.tick(client);
+			ClientPortableDetector.tick(client);
 		});
 	}
 }
