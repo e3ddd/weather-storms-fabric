@@ -4,7 +4,7 @@ Local weather systems for **Minecraft 1.21.1 / Fabric**: rain and thunder cells,
 
 This is an original mod — not a Weather2 / Weather Storms port, and it does not use their code or assets.
 
-**Current version:** `0.1.39`
+**Current version:** `0.1.40`
 
 ## Requirements
 
@@ -108,19 +108,19 @@ Optional: Sodium / Iris are supported. With an Iris shader pack active, volumetr
 gradlew.bat clean build
 ```
 
-Output JAR: `build/libs/gustline-0.1.39.jar`
+Output JAR: `build/libs/gustline-0.1.40.jar`
 
 ## Download
 
 Prebuilt mod JAR (GitHub Releases):
 
 - https://github.com/e3ddd/weather-storms-fabric/releases/latest
-- Direct: [gustline-0.1.39.jar](https://github.com/e3ddd/weather-storms-fabric/releases/download/v0.1.39/gustline-0.1.39.jar)
+- Direct: [gustline-0.1.40.jar](https://github.com/e3ddd/weather-storms-fabric/releases/download/v0.1.40/gustline-0.1.40.jar)
 
 ## Install
 
 1. Install Fabric Loader for 1.21.1 and Fabric API
-2. Drop `gustline-0.1.39.jar` into the instance `mods` folder
+2. Drop `gustline-0.1.40.jar` into the instance `mods` folder
 3. Remove any older `gustline-*.jar` files
 
 ## License

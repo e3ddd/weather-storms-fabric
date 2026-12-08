@@ -1,0 +1,11 @@
+{
+	"required": true,
+	"package": "net.minecraft.client.renderer",
+	"compatibilityLevel": "JAVA_21",
+	"client": [
+		"GustlineItemInHandRendererMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}
